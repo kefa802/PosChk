@@ -1,25 +1,23 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ポジション/決済</title>
+<title>ポジション集計</title>
 <style>
   :root {
-    --bg-body: #0b0d12;
-    --bg-header: #162135;
-    --bg-search: #20232a;
-    --bg-row-border: #1e222a;
-    --bg-modal: #181c24;
-    --text-main: #ffffff;
-    --text-sub: #8b949e;
-    --accent-blue: #3b82f6;
-    --buy-red: #e83e5d;
-    --sell-blue: #2563eb;
-    --pl-minus: #38bdf8; /* スクショのシアン/水色系 */
+    --bg-body: #09120e;
+    --bg-header: #10261c;
+    --bg-search: #152b21;
+    --bg-row-border: #1a3529;
+    --bg-modal: #11231b;
+    --text-main: #f0fdf4;
+    --text-sub: #86a796;
+    --accent-green: #34d399;
+    --buy-red: #dc4c64;
+    --sell-blue: #2f80ed;
+    --pl-minus: #60a5fa;
     --pl-plus: #f87171;
-    --toggle-red: #ef4444;
   }
 
   * {
@@ -39,7 +37,7 @@
     max-width: 500px;
     margin: 0 auto;
     position: relative;
-    padding-bottom: 70px;
+    padding-bottom: 24px;
   }
 
   /* ヘッダー */
@@ -49,54 +47,50 @@
     position: sticky;
     top: 0;
     z-index: 10;
+    border-bottom: 1px solid var(--bg-row-border);
   }
 
   .top-bar-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
   }
 
-  .badge-toggle {
-    background-color: var(--toggle-red);
-    color: #fff;
-    font-size: 11px;
-    font-weight: bold;
-    padding: 3px 10px 3px 4px;
-    border-radius: 999px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .badge-circle {
-    width: 18px;
-    height: 18px;
-    background-color: #fff;
-    border-radius: 50%;
+  .header-spacer {
+    width: 32px;
   }
 
   .page-title {
     font-size: 17px;
     font-weight: 700;
     letter-spacing: 0.5px;
+    color: var(--text-main);
   }
 
   .icon-btn {
-    background: none;
-    border: none;
-    color: #cbd5e1;
-    font-size: 22px;
+    background-color: rgba(52, 211, 153, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: var(--accent-green);
+    font-size: 20px;
+    font-weight: 700;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
     cursor: pointer;
-    padding: 2px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     line-height: 1;
   }
 
-  /* タブ */
+  .icon-btn:active {
+    background-color: rgba(52, 211, 153, 0.28);
+  }
+
+  /* タブ（ポジション集計のみ） */
   .tabs {
     display: flex;
-    border-bottom: 1px solid #263147;
   }
 
   .tab {
@@ -104,15 +98,9 @@
     text-align: center;
     font-size: 13px;
     padding: 10px 0;
-    color: var(--text-sub);
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
+    color: var(--accent-green);
+    border-bottom: 2px solid var(--accent-green);
     font-weight: 600;
-  }
-
-  .tab.active {
-    color: var(--accent-blue);
-    border-bottom-color: var(--accent-blue);
   }
 
   /* 検索バー */
@@ -123,6 +111,7 @@
 
   .search-box {
     background-color: var(--bg-search);
+    border: 1px solid var(--bg-row-border);
     border-radius: 999px;
     display: flex;
     align-items: center;
@@ -149,9 +138,10 @@
     grid-template-columns: 1.45fr 1fr 0.9fr 1.15fr;
     padding: 8px 12px;
     font-size: 11px;
-    color: #d1d5db;
+    color: var(--text-sub);
     border-top: 1px solid var(--bg-row-border);
     border-bottom: 1px solid var(--bg-row-border);
+    background-color: #0d1c15;
     align-items: center;
   }
 
@@ -176,7 +166,7 @@
   }
 
   .pos-row:active {
-    background-color: #161b22;
+    background-color: #13281f;
   }
 
   .col-label {
@@ -227,12 +217,12 @@
   }
 
   .num-top {
-    color: #e5e7eb;
+    color: var(--text-sub);
     font-size: 13px;
   }
 
   .num-bottom {
-    color: #ffffff;
+    color: var(--text-main);
     font-weight: 500;
   }
 
@@ -240,7 +230,7 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
     font-size: 15px;
-    color: #e5e7eb;
+    color: #d1fae5;
   }
 
   .col-pl {
@@ -254,26 +244,27 @@
 
   .pl-val {
     font-size: 15px;
-    font-weight: 500;
+    font-weight: 600;
   }
 
   .pl-minus { color: var(--pl-minus); }
   .pl-plus { color: var(--pl-plus); }
-  .pl-zero { color: #e5e7eb; }
+  .pl-zero { color: var(--text-main); }
 
   .empty-state {
     text-align: center;
-    padding: 40px 20px;
+    padding: 48px 20px;
     color: var(--text-sub);
     font-size: 14px;
+    line-height: 1.6;
   }
 
-  /* モーダル（入力・設定画面） */
+  /* モーダル（入力・編集画面） */
   .modal-overlay {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.75);
+    background: rgba(0, 0, 0, 0.78);
     z-index: 100;
     align-items: center;
     justify-content: center;
@@ -286,7 +277,7 @@
 
   .modal {
     background-color: var(--bg-modal);
-    border: 1px solid #2d3748;
+    border: 1px solid #244738;
     border-radius: 12px;
     width: 100%;
     max-width: 420px;
@@ -298,12 +289,21 @@
 
   .modal-header {
     padding: 14px 16px;
-    border-bottom: 1px solid #2d3748;
+    border-bottom: 1px solid #244738;
     display: flex;
     justify-content: space-between;
     align-items: center;
     font-size: 16px;
     font-weight: 700;
+  }
+
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--text-sub);
+    font-size: 24px;
+    cursor: pointer;
+    line-height: 1;
   }
 
   .modal-body {
@@ -326,17 +326,17 @@
   }
 
   .form-group input {
-    background-color: #0f131a;
-    border: 1px solid #334155;
+    background-color: #09120e;
+    border: 1px solid #274d3d;
     border-radius: 6px;
-    color: #fff;
+    color: var(--text-main);
     padding: 10px 12px;
     font-size: 15px;
     outline: none;
   }
 
   .form-group input:focus {
-    border-color: var(--accent-blue);
+    border-color: var(--accent-green);
   }
 
   .side-selector {
@@ -348,9 +348,9 @@
     flex: 1;
     padding: 10px;
     border-radius: 6px;
-    border: 1px solid #334155;
-    background-color: #0f131a;
-    color: #9ca3af;
+    border: 1px solid #274d3d;
+    background-color: #09120e;
+    color: var(--text-sub);
     font-size: 15px;
     font-weight: 700;
     cursor: pointer;
@@ -370,7 +370,7 @@
 
   .modal-footer {
     padding: 12px 16px;
-    border-top: 1px solid #2d3748;
+    border-top: 1px solid #244738;
     display: flex;
     gap: 10px;
   }
@@ -385,52 +385,14 @@
     cursor: pointer;
   }
 
-  .btn-primary { background-color: var(--accent-blue); color: #fff; }
+  .btn-primary { background-color: #10b981; color: #042f2e; }
   .btn-danger { background-color: #7f1d1d; color: #fecaca; }
-  .btn-secondary { background-color: #334155; color: #e2e8f0; }
+  .btn-secondary { background-color: #1e3a2f; color: #d1fae5; }
 
-  /* 設定・一覧用の現在値入力 */
   .rate-tip {
     font-size: 11px;
     color: var(--text-sub);
     line-height: 1.4;
-  }
-
-  /* ボトムナビ */
-  .bottom-nav {
-    position: fixed;
-    bottom: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 100%;
-    max-width: 500px;
-    background-color: var(--bg-header);
-    border-top: 1px solid #263147;
-    display: flex;
-    justify-content: space-around;
-    padding: 8px 0 10px;
-    z-index: 20;
-  }
-
-  .nav-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-    color: #64748b;
-    font-size: 10px;
-    cursor: pointer;
-    background: none;
-    border: none;
-  }
-
-  .nav-item.active {
-    color: var(--accent-blue);
-  }
-
-  .nav-icon {
-    font-size: 18px;
-    line-height: 1;
   }
 </style>
 </head>
@@ -439,24 +401,19 @@
   <!-- ヘッダー -->
   <header class="top-bar">
     <div class="top-bar-row">
-      <div class="badge-toggle">
-        <span class="badge-circle"></span>
-        即決済不可
-      </div>
-      <div class="page-title">ポジション/決済</div>
+      <div class="header-spacer"></div>
+      <div class="page-title">ポジション管理</div>
       <button class="icon-btn" id="openAddBtn" title="ポジション追加">＋</button>
     </div>
     <div class="tabs">
-      <div class="tab" data-tab="list">ポジション一覧</div>
-      <div class="tab active" data-tab="summary">ポジション集計</div>
-      <div class="tab" data-tab="settings">全決済/設定</div>
+      <div class="tab">ポジション集計</div>
     </div>
   </header>
 
   <!-- 検索バー -->
   <div class="search-wrap">
     <div class="search-box">
-      <span style="color:#8b949e;">🔍</span>
+      <span style="color:#86a796;">🔍</span>
       <input type="text" id="searchInput" placeholder="すべて">
     </div>
   </div>
@@ -477,7 +434,7 @@
     <div class="modal">
       <div class="modal-header">
         <span id="modalTitle">ポジション追加</span>
-        <button class="icon-btn" id="closeModalBtn">×</button>
+        <button class="modal-close" id="closeModalBtn">×</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -505,7 +462,7 @@
         </div>
         <div class="form-group">
           <label>評価損益（直接入力・任意）</label>
-          <input type="number" id="inputManualPl" placeholder="-1163900" step="any">
+          <input type="number" id="inputManualPl" placeholder="-5000" step="any">
           <span class="rate-tip">※現在価格が未入力の場合、ここで入力した損益を表示します。</span>
         </div>
       </div>
@@ -517,37 +474,14 @@
     </div>
   </div>
 
-  <!-- 設定画面（全決済/設定タブ） -->
-  <div id="settingsView" style="display:none; padding: 16px;">
-    <p style="font-size:13px; color:#8b949e; margin-bottom:14px;">
-      登録ポジション数: <strong id="posCountText" style="color:#fff;">0</strong> / 20<br>
-      ※データは各スマホのブラウザ（localStorage）に個別保存されます。
-    </p>
-    <button class="btn btn-primary" style="width:100%; margin-bottom:12px;" id="settingsAddBtn">＋ 新しいポジションを追加</button>
-    <button class="btn btn-secondary" style="width:100%; margin-bottom:12px;" id="loadSampleBtn">サンプルデータを読み込む</button>
-    <button class="btn btn-danger" style="width:100%;" id="clearAllBtn">すべてのポジションを削除</button>
-  </div>
-
-  <!-- ボトムナビゲーション -->
-  <nav class="bottom-nav">
-    <button class="nav-item"><span class="nav-icon">🌐</span>情報</button>
-    <button class="nav-item"><span class="nav-icon">△▽</span>レート</button>
-    <button class="nav-item"><span class="nav-icon">📊</span>チャート</button>
-    <button class="nav-item"><span class="nav-icon">🧾</span>取引履歴</button>
-    <button class="nav-item active"><span class="nav-icon">℗</span>ポジション</button>
-    <button class="nav-item"><span class="nav-icon">💳</span>口座/入出金</button>
-  </nav>
-
 <script>
-  const STORAGE_KEY = 'fx_position_checker_v1';
+  const STORAGE_KEY = 'fx_position_checker_v2';
   const MAX_POSITIONS = 20;
 
   let positions = [];
   let editingId = null;
   let currentSide = 'buy';
-  let currentTab = 'summary';
 
-  // 通貨ペアに応じた国旗アイコン（表示用）
   function getFlag(label) {
     const u = label.toUpperCase();
     if (u.includes('ZAR')) return '🇿🇦';
@@ -562,21 +496,10 @@
     return '🇯🇵';
   }
 
-  // ローカルストレージ読み込み
   function loadData() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        positions = JSON.parse(raw);
-      } else {
-        // 初回起動時のみスクショ風の初期サンプルをセット
-        positions = [
-          { id: 's1', label: 'ZAR/JPY', side: 'buy', qty: 11, avgPrice: 9.434, currentPrice: null, manualPl: -3495 },
-          { id: 's2', label: 'TRY/JPY', side: 'buy', qty: 6000, avgPrice: 3.321, currentPrice: null, manualPl: -1123500 },
-          { id: 's3', label: 'MXN/JPY', side: 'buy', qty: 310, avgPrice: 8.474, currentPrice: null, manualPl: -1163900 }
-        ];
-        saveData();
-      }
+      positions = raw ? JSON.parse(raw) : [];
     } catch (e) {
       positions = [];
     }
@@ -586,7 +509,6 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(positions));
   }
 
-  // 損益計算
   function calcPl(p) {
     if (p.currentPrice !== null && p.currentPrice !== '' && !isNaN(Number(p.currentPrice))) {
       const diff = p.side === 'buy'
@@ -603,132 +525,77 @@
     return num.toLocaleString('ja-JP', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   }
 
-  // 画面描画
-  function render() {
-    const listEl = document.getElementById('positionList');
-    const settingsEl = document.getElementById('settingsView');
-    const tableHeader = document.querySelector('.table-header');
-    const searchWrap = document.querySelector('.search-wrap');
-    const query = document.getElementById('searchInput').value.trim().toLowerCase();
-
-    document.getElementById('posCountText').textContent = positions.length;
-
-    if (currentTab === 'settings') {
-      listEl.style.display = 'none';
-      tableHeader.style.display = 'none';
-      searchWrap.style.display = 'none';
-      settingsEl.style.display = 'block';
-      return;
-    }
-
-    listEl.style.display = 'flex';
-    tableHeader.style.display = 'grid';
-    searchWrap.style.display = 'block';
-    settingsEl.style.display = 'none';
-
-    const filtered = positions.filter(p => p.label.toLowerCase().includes(query));
-
-    if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">ポジションがありません。<br>右上の「＋」ボタンから追加できます。</div>`;
-      return;
-    }
-
-    let html = '';
-
-    if (currentTab === 'summary') {
-      // 集計モード（同じラベル・売買方向でまとめる）
-      const map = new Map();
-      filtered.forEach(p => {
-        const key = `${p.label.toUpperCase()}__${p.side}`;
-        if (!map.has(key)) {
-          map.set(key, {
-            label: p.label,
-            side: p.side,
-            count: 0,
-            totalQty: 0,
-            weightedSum: 0,
-            totalPl: 0,
-            ids: []
-          });
-        }
-        const g = map.get(key);
-        const q = Number(p.qty) || 0;
-        g.count += 1;
-        g.totalQty += q;
-        g.weightedSum += q * (Number(p.avgPrice) || 0);
-        g.totalPl += calcPl(p);
-        g.ids.push(p.id);
-      });
-
-      map.forEach(g => {
-        const avg = g.totalQty > 0 ? g.weightedSum / g.totalQty : 0;
-        const plClass = g.totalPl < 0 ? 'pl-minus' : (g.totalPl > 0 ? 'pl-plus' : 'pl-zero');
-        const plSign = g.totalPl > 0 ? '+' : '';
-        const sideClass = g.side === 'buy' ? 'side-buy' : 'side-sell';
-        const sideText = g.side === 'buy' ? '買' : '売';
-        // 行タップ時はそのグループの最初の1件を編集（個別編集したい場合は一覧タブ）
-        html += `
-          <div class="pos-row" onclick="openEditModal('${g.ids[0]}')">
-            <div class="col-label">
-              <span class="flag-icon">${getFlag(g.label)}</span>
-              <span>${escapeHtml(g.label)}</span>
-            </div>
-            <div class="col-qty">
-              <span class="side-badge ${sideClass}">${sideText}</span>
-              <div class="num-stack">
-                <span class="num-top">${g.count}</span>
-                <span class="num-bottom">${g.totalQty.toLocaleString('ja-JP')}</span>
-              </div>
-            </div>
-            <div class="col-price">${formatPrice(avg)}</div>
-            <div class="col-pl">
-              <span class="num-top">0</span>
-              <span class="pl-val ${plClass}">${plSign}${g.totalPl.toLocaleString('ja-JP')}</span>
-            </div>
-          </div>
-        `;
-      });
-    } else {
-      // 一覧モード（1件ずつ表示・個別編集）
-      filtered.forEach(p => {
-        const pl = calcPl(p);
-        const plClass = pl < 0 ? 'pl-minus' : (pl > 0 ? 'pl-plus' : 'pl-zero');
-        const plSign = pl > 0 ? '+' : '';
-        const sideClass = p.side === 'buy' ? 'side-buy' : 'side-sell';
-        const sideText = p.side === 'buy' ? '買' : '売';
-        html += `
-          <div class="pos-row" onclick="openEditModal('${p.id}')">
-            <div class="col-label">
-              <span class="flag-icon">${getFlag(p.label)}</span>
-              <span>${escapeHtml(p.label)}</span>
-            </div>
-            <div class="col-qty">
-              <span class="side-badge ${sideClass}">${sideText}</span>
-              <div class="num-stack">
-                <span class="num-top">1</span>
-                <span class="num-bottom">${Number(p.qty).toLocaleString('ja-JP')}</span>
-              </div>
-            </div>
-            <div class="col-price">${formatPrice(p.avgPrice)}</div>
-            <div class="col-pl">
-              <span class="num-top">0</span>
-              <span class="pl-val ${plClass}">${plSign}${pl.toLocaleString('ja-JP')}</span>
-            </div>
-          </div>
-        `;
-      });
-    }
-
-    listEl.innerHTML = html;
-  }
-
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, s => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[s]));
   }
 
-  // モーダル制御
+  function render() {
+    const listEl = document.getElementById('positionList');
+    const query = document.getElementById('searchInput').value.trim().toLowerCase();
+    const filtered = positions.filter(p => p.label.toLowerCase().includes(query));
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">ポジションがありません。<br>右上の「＋」ボタンから追加できます。（最大${MAX_POSITIONS}件）</div>`;
+      return;
+    }
+
+    const map = new Map();
+    filtered.forEach(p => {
+      const key = `${p.label.toUpperCase()}__${p.side}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          label: p.label,
+          side: p.side,
+          count: 0,
+          totalQty: 0,
+          weightedSum: 0,
+          totalPl: 0,
+          ids: []
+        });
+      }
+      const g = map.get(key);
+      const q = Number(p.qty) || 0;
+      g.count += 1;
+      g.totalQty += q;
+      g.weightedSum += q * (Number(p.avgPrice) || 0);
+      g.totalPl += calcPl(p);
+      g.ids.push(p.id);
+    });
+
+    let html = '';
+    map.forEach(g => {
+      const avg = g.totalQty > 0 ? g.weightedSum / g.totalQty : 0;
+      const plClass = g.totalPl < 0 ? 'pl-minus' : (g.totalPl > 0 ? 'pl-plus' : 'pl-zero');
+      const plSign = g.totalPl > 0 ? '+' : '';
+      const sideClass = g.side === 'buy' ? 'side-buy' : 'side-sell';
+      const sideText = g.side === 'buy' ? '買' : '売';
+      html += `
+        <div class="pos-row" onclick="openEditModal('${g.ids[0]}')">
+          <div class="col-label">
+            <span class="flag-icon">${getFlag(g.label)}</span>
+            <span>${escapeHtml(g.label)}</span>
+          </div>
+          <div class="col-qty">
+            <span class="side-badge ${sideClass}">${sideText}</span>
+            <div class="num-stack">
+              <span class="num-top">${g.count}</span>
+              <span class="num-bottom">${g.totalQty.toLocaleString('ja-JP')}</span>
+            </div>
+          </div>
+          <div class="col-price">${formatPrice(avg)}</div>
+          <div class="col-pl">
+            <span class="num-top">0</span>
+            <span class="pl-val ${plClass}">${plSign}${g.totalPl.toLocaleString('ja-JP')}</span>
+          </div>
+        </div>
+      `;
+    });
+
+    listEl.innerHTML = html;
+  }
+
   const modal = document.getElementById('editModal');
 
   function setSide(side) {
@@ -773,9 +640,7 @@
     modal.classList.remove('open');
   }
 
-  // イベント登録
   document.getElementById('openAddBtn').addEventListener('click', openAddModal);
-  document.getElementById('settingsAddBtn').addEventListener('click', openAddModal);
   document.getElementById('closeModalBtn').addEventListener('click', closeModal);
   document.getElementById('cancelBtn').addEventListener('click', closeModal);
   document.getElementById('btnBuy').addEventListener('click', () => setSide('buy'));
@@ -824,41 +689,6 @@
     render();
   });
 
-  document.getElementById('clearAllBtn').addEventListener('click', () => {
-    if (confirm('保存されているポジションをすべて削除しますか？')) {
-      positions = [];
-      saveData();
-      render();
-    }
-  });
-
-  document.getElementById('loadSampleBtn').addEventListener('click', () => {
-    positions = [
-      { id: 's1', label: 'ZAR/JPY', side: 'buy', qty: 11, avgPrice: 9.434, currentPrice: null, manualPl: -3495 },
-      { id: 's2', label: 'TRY/JPY', side: 'buy', qty: 6000, avgPrice: 3.321, currentPrice: null, manualPl: -1123500 },
-      { id: 's3', label: 'MXN/JPY', side: 'buy', qty: 310, avgPrice: 8.474, currentPrice: null, manualPl: -1163900 }
-    ];
-    saveData();
-    currentTab = 'summary';
-    updateTabUI();
-    render();
-  });
-
-  function updateTabUI() {
-    document.querySelectorAll('.tab').forEach(t => {
-      t.classList.toggle('active', t.dataset.tab === currentTab);
-    });
-  }
-
-  document.querySelectorAll('.tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      currentTab = tab.dataset.tab;
-      updateTabUI();
-      render();
-    });
-  });
-
-  // 初期化
   loadData();
   render();
 </script>
