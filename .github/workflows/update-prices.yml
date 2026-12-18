@@ -1,0 +1,69 @@
+name: Update Prices
+
+on:
+  schedule:
+    - cron: '*/5 * * * *' # 5分おきに自動実行
+  workflow_dispatch:      # 手動実行ボタンも使える
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Yahoo Finance prices
+        run: |
+          python3 - << 'EOF'
+          import json, urllib.request
+
+          symbols = {
+            "USD/JPY": "USDJPY=X", "EUR/JPY": "EURJPY=X", "GBP/JPY": "GBPJPY=X",
+            "AUD/JPY": "AUDJPY=X", "NZD/JPY": "NZDJPY=X", "CAD/JPY": "CADJPY=X",
+            "CHF/JPY": "CHFJPY=X", "MXN/JPY": "MXNJPY=X", "ZAR/JPY": "ZARJPY=X",
+            "TRY/JPY": "TRYJPY=X", "SGD/JPY": "SGDJPY=X", "HKD/JPY": "HKDJPY=X",
+            "CNH/JPY": "CNHJPY=X", "NOK/JPY": "NOKJPY=X", "SEK/JPY": "SEKJPY=X",
+            "PLN/JPY": "PLNJPY=X", "HUF/JPY": "HUFJPY=X", "CZK/JPY": "CZKJPY=X",
+            "THB/JPY": "THBJPY=X", "EUR/USD": "EURUSD=X", "GBP/USD": "GBPUSD=X",
+            "AUD/USD": "AUDUSD=X", "NZD/USD": "NZDUSD=X", "USD/CHF": "USDCHF=X",
+            "USD/CAD": "USDCAD=X", "USD/MXN": "USDMXN=X", "USD/ZAR": "USDZAR=X",
+            "USD/TRY": "USDTRY=X", "USD/SGD": "USDSGD=X", "EUR/GBP": "EURGBP=X",
+            "EUR/AUD": "EURAUD=X", "EUR/CHF": "EURCHF=X", "GBP/AUD": "GBPAUD=X",
+            "AUD/NZD": "AUDNZD=X",
+            "XAU/USD": "GC=F", "XAG/USD": "SI=F", "XPT/USD": "PL=F",
+            "XPD/USD": "PA=F", "WTI": "CL=F", "BRENT": "BZ=F",
+            "NGAS": "NG=F", "COPPER": "HG=F",
+            "JP225": "^N225", "US30": "^DJI", "US100": "^NDX",
+            "US500": "^GSPC", "DE40": "^GDAXI", "UK100": "^FTSE",
+            "HK50": "^HSI", "VIX": "^VIX"
+          }
+
+          result = {}
+          headers = {"User-Agent": "Mozilla/5.0"}
+
+          for label, sym in symbols.items():
+              try:
+                  url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?interval=1m&range=1d"
+                  req = urllib.request.Request(url, headers=headers)
+                  with urllib.request.urlopen(req, timeout=10) as res:
+                      data = json.loads(res.read().decode())
+                      meta = data["chart"]["result"][0]["meta"]
+                      price = meta.get("regularMarketPrice") or meta.get("previousClose")
+                      if price is not None:
+                          result[label] = price
+              except Exception:
+                  pass
+
+          with open("prices.json", "w") as f:
+              json.dump(result, f)
+          EOF
+
+      - name: Commit prices.json
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add prices.json
+          git diff --cached --quiet || git commit -m "Update prices"
+          git push
