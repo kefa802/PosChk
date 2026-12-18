@@ -3,7 +3,7 @@ name: Update Prices
 on:
   schedule:
     - cron: '*/5 * * * *' # 5分おきに自動実行
-  workflow_dispatch:      # 手動実行ボタンも使える
+  workflow_dispatch:      # 手動実行も可能
 
 permissions:
   contents: write
@@ -17,7 +17,8 @@ jobs:
       - name: Fetch Yahoo Finance prices
         run: |
           python3 - << 'EOF'
-          import json, urllib.request
+          import json, urllib.request, urllib.parse
+          from datetime import datetime, timezone, timedelta
 
           symbols = {
             "USD/JPY": "USDJPY=X", "EUR/JPY": "EURJPY=X", "GBP/JPY": "GBPJPY=X",
@@ -40,7 +41,11 @@ jobs:
             "HK50": "^HSI", "VIX": "^VIX"
           }
 
-          result = {}
+          jst = timezone(timedelta(hours=9))
+          result = {
+            "_updated_at": datetime.now(jst).strftime("%Y/%m/%d %H:%M"),
+            "prices": {}
+          }
           headers = {"User-Agent": "Mozilla/5.0"}
 
           for label, sym in symbols.items():
@@ -52,7 +57,7 @@ jobs:
                       meta = data["chart"]["result"][0]["meta"]
                       price = meta.get("regularMarketPrice") or meta.get("previousClose")
                       if price is not None:
-                          result[label] = price
+                          result["prices"][label] = price
               except Exception:
                   pass
 
