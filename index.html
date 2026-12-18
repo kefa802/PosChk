@@ -423,7 +423,7 @@
   <header class="top-bar">
     <div class="top-bar-row">
       <div class="header-actions">
-        <button class="icon-btn small-text" id="refreshRateBtn" title="Yahoo Financeから現在値取得">全更新</button>
+        <button class="icon-btn small-text" id="refreshRateBtn" title="最新レートを再読み込み">全更新</button>
       </div>
       <div class="page-title">ポジション管理</div>
       <div class="header-actions">
@@ -445,7 +445,7 @@
 
   <!-- ステータス -->
   <div class="status-bar">
-    <span id="rateStatus">未更新</span>
+    <span id="rateStatus">読み込み中...</span>
     <span id="countStatus">0 / 20</span>
   </div>
 
@@ -547,9 +547,9 @@
           <input type="number" id="inputAvgPrice" placeholder="150.250" step="any">
         </div>
         <div class="form-group">
-          <label>現在価格（空欄ならYahoo Financeから自動取得）</label>
+          <label>現在価格（空欄なら prices.json から自動反映）</label>
           <input type="number" id="inputCurrentPrice" placeholder="自動取得" step="any">
-          <span class="rate-tip">※空欄にして保存すると、ヘッダーの「全更新」でYahoo Financeの最新レートが自動反映されます。</span>
+          <span class="rate-tip">※空欄にして保存すると、GitHub Actionsが更新する最新レートを自動で反映します。</span>
         </div>
       </div>
       <div class="modal-footer">
@@ -563,64 +563,6 @@
 <script>
   const STORAGE_KEY = 'fx_position_checker_v4';
   const MAX_POSITIONS = 20;
-
-  // Yahoo Finance シンボル対応表
-  const SYMBOL_MAP = {
-    // FX クロス円
-    'USD/JPY': 'USDJPY=X',
-    'EUR/JPY': 'EURJPY=X',
-    'GBP/JPY': 'GBPJPY=X',
-    'AUD/JPY': 'AUDJPY=X',
-    'NZD/JPY': 'NZDJPY=X',
-    'CAD/JPY': 'CADJPY=X',
-    'CHF/JPY': 'CHFJPY=X',
-    'MXN/JPY': 'MXNJPY=X',
-    'ZAR/JPY': 'ZARJPY=X',
-    'TRY/JPY': 'TRYJPY=X',
-    'SGD/JPY': 'SGDJPY=X',
-    'HKD/JPY': 'HKDJPY=X',
-    'CNH/JPY': 'CNHJPY=X',
-    'NOK/JPY': 'NOKJPY=X',
-    'SEK/JPY': 'SEKJPY=X',
-    'PLN/JPY': 'PLNJPY=X',
-    'HUF/JPY': 'HUFJPY=X',
-    'CZK/JPY': 'CZKJPY=X',
-    'THB/JPY': 'THBJPY=X',
-    // FX ドルストレート・その他
-    'EUR/USD': 'EURUSD=X',
-    'GBP/USD': 'GBPUSD=X',
-    'AUD/USD': 'AUDUSD=X',
-    'NZD/USD': 'NZDUSD=X',
-    'USD/CHF': 'USDCHF=X',
-    'USD/CAD': 'USDCAD=X',
-    'USD/MXN': 'USDMXN=X',
-    'USD/ZAR': 'USDZAR=X',
-    'USD/TRY': 'USDTRY=X',
-    'USD/SGD': 'USDSGD=X',
-    'EUR/GBP': 'EURGBP=X',
-    'EUR/AUD': 'EURAUD=X',
-    'EUR/CHF': 'EURCHF=X',
-    'GBP/AUD': 'GBPAUD=X',
-    'AUD/NZD': 'AUDNZD=X',
-    // CFD 貴金属・エネルギー・商品
-    'XAU/USD': 'GC=F',
-    'XAG/USD': 'SI=F',
-    'XPT/USD': 'PL=F',
-    'XPD/USD': 'PA=F',
-    'WTI': 'CL=F',
-    'BRENT': 'BZ=F',
-    'NGAS': 'NG=F',
-    'COPPER': 'HG=F',
-    // CFD 株価指数
-    'JP225': '^N225',
-    'US30': '^DJI',
-    'US100': '^NDX',
-    'US500': '^GSPC',
-    'DE40': '^GDAXI',
-    'UK100': '^FTSE',
-    'HK50': '^HSI',
-    'VIX': '^VIX'
-  };
 
   let positions = [];
   let editingId = null;
@@ -667,74 +609,24 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(positions));
   }
 
-  // タイムアウト付きfetch
-  async function fetchWithTimeout(url, timeoutMs = 4500) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
-      clearTimeout(timer);
-      return res;
-    } catch (e) {
-      clearTimeout(timer);
-      throw e;
-    }
-  }
-
-  // Yahoo Finance Chart API から単一シンボルの現在値を取得（複数CORSプロキシ + タイムアウト）
-  async function fetchYahooPrice(label) {
-    const yahooSymbol = SYMBOL_MAP[label];
-    if (!yahooSymbol) return null;
-
-    const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=1m&range=1d`;
-    const proxyUrls = [
-      `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
-      `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
-    ];
-
-    for (const url of proxyUrls) {
-      try {
-        const res = await fetchWithTimeout(url, 4500);
-        if (!res.ok) continue;
-        const json = await res.json();
-        const meta = json?.chart?.result?.[0]?.meta;
-        const price = meta?.regularMarketPrice ?? meta?.previousClose;
-        if (typeof price === 'number' && !isNaN(price)) {
-          return price;
-        }
-      } catch (e) {
-        // タイムアウトやエラー時は次のプロキシへ
-      }
-    }
-    return null;
-  }
-
-  // 登録中の全銘柄を並列取得
+  // GitHub Actionsが生成した ./prices.json を読み込む
   async function refreshAllPrices() {
-    const uniqueLabels = [...new Set(positions.map(p => p.label))];
     const statusEl = document.getElementById('rateStatus');
+    statusEl.textContent = 'レート読み込み中...';
 
-    if (uniqueLabels.length === 0) {
-      statusEl.textContent = 'ポジション未登録';
-      return;
+    try {
+      const res = await fetch(`./prices.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('prices.json not found');
+      const data = await res.json();
+
+      // 新形式({_updated_at, prices})と旧形式の両方に対応
+      livePrices = data.prices || data;
+      const updatedAt = data._updated_at || '取得済';
+      const count = Object.keys(livePrices).length;
+      statusEl.textContent = `レート更新: ${updatedAt} (${count}銘柄)`;
+    } catch (e) {
+      statusEl.textContent = 'prices.json 未生成（Actionsを実行してください）';
     }
-
-    statusEl.textContent = `Yahoo Finance取得中 (${uniqueLabels.length}銘柄)...`;
-
-    let successCount = 0;
-    await Promise.all(uniqueLabels.map(async (label) => {
-      const price = await fetchYahooPrice(label);
-      if (price !== null) {
-        livePrices[label] = price;
-        successCount++;
-      }
-    }));
-
-    const now = new Date();
-    const hh = String(now.getHours()).padStart(2, '0');
-    const mm = String(now.getMinutes()).padStart(2, '0');
-    statusEl.textContent = `更新 ${hh}:${mm} (${successCount}/${uniqueLabels.length}取得)`;
     render();
   }
 
@@ -743,7 +635,7 @@
       return Number(p.currentPrice);
     }
     if (livePrices[p.label] !== undefined) {
-      return livePrices[p.label];
+      return Number(livePrices[p.label]);
     }
     return null;
   }
@@ -920,7 +812,6 @@
     saveData();
     closeModal();
     render();
-    refreshAllPrices();
   });
 
   document.getElementById('deleteBtn').addEventListener('click', () => {
@@ -933,9 +824,7 @@
 
   loadData();
   render();
-  if (positions.length > 0) {
-    refreshAllPrices();
-  }
+  refreshAllPrices();
 </script>
 </body>
 </html>
