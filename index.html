@@ -526,6 +526,12 @@
               <option value="GBP/AUD">GBP/AUD</option>
               <option value="AUD/NZD">AUD/NZD</option>
             </optgroup>
+            <optgroup label="CFD 円建て（自動円換算）">
+              <option value="XAU/JPY">XAU/JPY (ゴールド/円)</option>
+              <option value="XAG/JPY">XAG/JPY (シルバー/円)</option>
+              <option value="XPT/JPY">XPT/JPY (プラチナ/円)</option>
+              <option value="WTI/JPY">WTI/JPY (原油/円)</option>
+            </optgroup>
             <optgroup label="CFD 貴金属・エネルギー・商品">
               <option value="XAU/USD">XAU/USD (ゴールド/金先物)</option>
               <option value="XAG/USD">XAG/USD (シルバー/銀先物)</option>
@@ -572,6 +578,11 @@
           <input type="number" id="inputAvgPrice" placeholder="150.250" step="any">
         </div>
         <div class="form-group">
+          <label>価格オフセット（ブローカー差補正）</label>
+          <input type="number" id="inputOffset" placeholder="0" step="any">
+          <span class="rate-tip">※Yahoo Finance取得値にこの数値を加算（マイナスも可）して計算します。ヒロセ通商・SBI等との価格差合わせに使えます。</span>
+        </div>
+        <div class="form-group">
           <label>現在価格（空欄なら prices.json から自動反映）</label>
           <input type="number" id="inputCurrentPrice" placeholder="自動取得" step="any">
         </div>
@@ -594,7 +605,14 @@
   let currentCurrency = 'JPY';
   let livePrices = {};
 
-  // 新規選択時に自動でドル建てを初期選択する銘柄判定
+  // 円建てCFD（ドル建て価格 × USD/JPY で算出する銘柄）
+  const JPY_CFD_BASE_MAP = {
+    'XAU/JPY': 'XAU/USD',
+    'XAG/JPY': 'XAG/USD',
+    'XPT/JPY': 'XPT/USD',
+    'WTI/JPY': 'WTI'
+  };
+
   function isDefaultUsd(label) {
     return (
       label.endsWith('/USD') ||
@@ -621,7 +639,7 @@
     if (u.includes('XAU')) return '🥇';
     if (u.includes('XAG')) return '🥈';
     if (u.includes('XPT') || u.includes('XPD')) return '⚙️';
-    if (u === 'WTI' || u === 'BRENT' || u === 'NGAS') return '🛢️';
+    if (u.startsWith('WTI') || u === 'BRENT' || u === 'NGAS') return '🛢️';
     if (u === 'JP225') return '🇯🇵';
     if (u === 'US30' || u === 'US100' || u === 'US500' || u === 'VIX') return '🇺🇸';
     if (u === 'DE40') return '🇩🇪';
@@ -663,13 +681,29 @@
   }
 
   function getCurrentPrice(p) {
+    // 手入力の現在価格があればそれを最優先
     if (p.currentPrice !== null && p.currentPrice !== '' && !isNaN(Number(p.currentPrice))) {
       return Number(p.currentPrice);
     }
-    if (livePrices[p.label] !== undefined) {
-      return Number(livePrices[p.label]);
+
+    let basePrice = null;
+
+    // 円建てCFDはドル建て価格 × USD/JPY で算出
+    if (JPY_CFD_BASE_MAP[p.label]) {
+      const usdSym = JPY_CFD_BASE_MAP[p.label];
+      const usdPrice = Number(livePrices[usdSym]);
+      const usdJpy = Number(livePrices['USD/JPY']);
+      if (!isNaN(usdPrice) && usdPrice > 0 && !isNaN(usdJpy) && usdJpy > 0) {
+        basePrice = usdPrice * usdJpy;
+      }
+    } else if (livePrices[p.label] !== undefined) {
+      basePrice = Number(livePrices[p.label]);
     }
-    return null;
+
+    if (basePrice === null) return null;
+
+    const offset = Number(p.offset) || 0;
+    return basePrice + offset;
   }
 
   function calcPl(p) {
@@ -802,6 +836,7 @@
     document.getElementById('inputLabel').value = 'USD/JPY';
     document.getElementById('inputQty').value = '';
     document.getElementById('inputAvgPrice').value = '';
+    document.getElementById('inputOffset').value = '';
     document.getElementById('inputCurrentPrice').value = '';
     document.getElementById('deleteBtn').style.display = 'none';
     setSide('buy');
@@ -817,6 +852,7 @@
     document.getElementById('inputLabel').value = p.label;
     document.getElementById('inputQty').value = p.qty;
     document.getElementById('inputAvgPrice').value = p.avgPrice;
+    document.getElementById('inputOffset').value = p.offset ?? '';
     document.getElementById('inputCurrentPrice').value = p.currentPrice ?? '';
     document.getElementById('deleteBtn').style.display = 'block';
     setSide(p.side);
@@ -838,7 +874,6 @@
   document.getElementById('btnCurUsd').addEventListener('click', () => setCurrency('USD'));
   document.getElementById('searchInput').addEventListener('input', render);
 
-  // 銘柄変更時、新規追加なら自動で円建て/ドル建てを切り替え
   document.getElementById('inputLabel').addEventListener('change', (e) => {
     if (!editingId) {
       setCurrency(isDefaultUsd(e.target.value) ? 'USD' : 'JPY');
@@ -849,6 +884,7 @@
     const label = document.getElementById('inputLabel').value;
     const qty = document.getElementById('inputQty').value;
     const avgPrice = document.getElementById('inputAvgPrice').value;
+    const offset = document.getElementById('inputOffset').value;
     const currentPrice = document.getElementById('inputCurrentPrice').value;
 
     if (!label || qty === '' || avgPrice === '') {
@@ -863,6 +899,7 @@
       currency: currentCurrency,
       qty: Number(qty),
       avgPrice: Number(avgPrice),
+      offset: offset === '' ? 0 : Number(offset),
       currentPrice: currentPrice === '' ? null : Number(currentPrice)
     };
 
