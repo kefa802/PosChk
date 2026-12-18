@@ -57,8 +57,10 @@
     margin-bottom: 10px;
   }
 
-  .header-spacer {
-    width: 32px;
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
   }
 
   .page-title {
@@ -72,16 +74,22 @@
     background-color: rgba(52, 211, 153, 0.14);
     border: 1px solid rgba(52, 211, 153, 0.35);
     color: var(--accent-green);
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 700;
-    width: 32px;
+    min-width: 32px;
     height: 32px;
+    padding: 0 10px;
     border-radius: 8px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     line-height: 1;
+  }
+
+  .icon-btn.small-text {
+    font-size: 12px;
+    font-weight: 600;
   }
 
   .icon-btn:active {
@@ -132,6 +140,15 @@
     color: var(--text-sub);
   }
 
+  /* ステータス行 */
+  .status-bar {
+    padding: 0 14px 8px;
+    font-size: 11px;
+    color: var(--text-sub);
+    display: flex;
+    justify-content: space-between;
+  }
+
   /* テーブルヘッダー */
   .table-header {
     display: grid;
@@ -173,9 +190,9 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.3px;
+    letter-spacing: 0.2px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -184,13 +201,14 @@
   .flag-icon {
     font-size: 15px;
     line-height: 1;
+    flex-shrink: 0;
   }
 
   .col-qty {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 10px;
+    gap: 8px;
     padding-right: 4px;
   }
 
@@ -218,7 +236,7 @@
 
   .num-top {
     color: var(--text-sub);
-    font-size: 13px;
+    font-size: 12px;
   }
 
   .num-bottom {
@@ -229,7 +247,7 @@
   .col-price {
     text-align: center;
     font-variant-numeric: tabular-nums;
-    font-size: 15px;
+    font-size: 14px;
     color: #d1fae5;
   }
 
@@ -259,7 +277,7 @@
     line-height: 1.6;
   }
 
-  /* モーダル（入力・編集画面） */
+  /* モーダル */
   .modal-overlay {
     display: none;
     position: fixed;
@@ -325,7 +343,8 @@
     color: var(--text-sub);
   }
 
-  .form-group input {
+  .form-group input,
+  .form-group select {
     background-color: #09120e;
     border: 1px solid #274d3d;
     border-radius: 6px;
@@ -333,9 +352,11 @@
     padding: 10px 12px;
     font-size: 15px;
     outline: none;
+    width: 100%;
   }
 
-  .form-group input:focus {
+  .form-group input:focus,
+  .form-group select:focus {
     border-color: var(--accent-green);
   }
 
@@ -401,9 +422,13 @@
   <!-- ヘッダー -->
   <header class="top-bar">
     <div class="top-bar-row">
-      <div class="header-spacer"></div>
+      <div class="header-actions">
+        <button class="icon-btn small-text" id="refreshRateBtn" title="Yahoo Financeから現在値取得">全更新</button>
+      </div>
       <div class="page-title">ポジション管理</div>
-      <button class="icon-btn" id="openAddBtn" title="ポジション追加">＋</button>
+      <div class="header-actions">
+        <button class="icon-btn" id="openAddBtn" title="ポジション追加">＋</button>
+      </div>
     </div>
     <div class="tabs">
       <div class="tab">ポジション集計</div>
@@ -418,12 +443,18 @@
     </div>
   </div>
 
+  <!-- ステータス -->
+  <div class="status-bar">
+    <span id="rateStatus">未更新</span>
+    <span id="countStatus">0 / 20</span>
+  </div>
+
   <!-- テーブルヘッダー -->
   <div class="table-header">
-    <div class="th-left">通貨ペア</div>
+    <div class="th-left">銘柄 / 通貨ペア</div>
     <div class="th-center">ポジション数<br>残Lot合計</div>
     <div class="th-center">平均レート</div>
-    <div class="th-right">スワップ合計<br>評価損益合計</div>
+    <div class="th-right">現在値<br>評価損益合計</div>
   </div>
 
   <!-- ポジションリスト -->
@@ -438,8 +469,67 @@
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>ラベル（例: MXN/JPY, USD/JPY, XAU/USD）</label>
-          <input type="text" id="inputLabel" placeholder="MXN/JPY" maxlength="20">
+          <label>銘柄・通貨ペア（リストから選択）</label>
+          <select id="inputLabel">
+            <optgroup label="FX クロス円">
+              <option value="USD/JPY">USD/JPY (米ドル/円)</option>
+              <option value="EUR/JPY">EUR/JPY (ユーロ/円)</option>
+              <option value="GBP/JPY">GBP/JPY (ポンド/円)</option>
+              <option value="AUD/JPY">AUD/JPY (豪ドル/円)</option>
+              <option value="NZD/JPY">NZD/JPY (NZドル/円)</option>
+              <option value="CAD/JPY">CAD/JPY (カナダドル/円)</option>
+              <option value="CHF/JPY">CHF/JPY (スイスフラン/円)</option>
+              <option value="MXN/JPY">MXN/JPY (メキシコペソ/円)</option>
+              <option value="ZAR/JPY">ZAR/JPY (南アランド/円)</option>
+              <option value="TRY/JPY">TRY/JPY (トルコリラ/円)</option>
+              <option value="SGD/JPY">SGD/JPY (シンガポールドル/円)</option>
+              <option value="HKD/JPY">HKD/JPY (香港ドル/円)</option>
+              <option value="CNH/JPY">CNH/JPY (人民元/円)</option>
+              <option value="NOK/JPY">NOK/JPY (ノルウェークローネ/円)</option>
+              <option value="SEK/JPY">SEK/JPY (スウェーデンクローナ/円)</option>
+              <option value="PLN/JPY">PLN/JPY (ポーランドズロチ/円)</option>
+              <option value="HUF/JPY">HUF/JPY (ハンガリーフォリント/円)</option>
+              <option value="CZK/JPY">CZK/JPY (チェココルナ/円)</option>
+              <option value="THB/JPY">THB/JPY (タイバーツ/円)</option>
+            </optgroup>
+            <optgroup label="FX ドルストレート・その他">
+              <option value="EUR/USD">EUR/USD</option>
+              <option value="GBP/USD">GBP/USD</option>
+              <option value="AUD/USD">AUD/USD</option>
+              <option value="NZD/USD">NZD/USD</option>
+              <option value="USD/CHF">USD/CHF</option>
+              <option value="USD/CAD">USD/CAD</option>
+              <option value="USD/MXN">USD/MXN</option>
+              <option value="USD/ZAR">USD/ZAR</option>
+              <option value="USD/TRY">USD/TRY</option>
+              <option value="USD/SGD">USD/SGD</option>
+              <option value="EUR/GBP">EUR/GBP</option>
+              <option value="EUR/AUD">EUR/AUD</option>
+              <option value="EUR/CHF">EUR/CHF</option>
+              <option value="GBP/AUD">GBP/AUD</option>
+              <option value="AUD/NZD">AUD/NZD</option>
+            </optgroup>
+            <optgroup label="CFD 貴金属・エネルギー・商品">
+              <option value="XAU/USD">XAU/USD (ゴールド/金先物)</option>
+              <option value="XAG/USD">XAG/USD (シルバー/銀先物)</option>
+              <option value="XPT/USD">XPT/USD (プラチナ)</option>
+              <option value="XPD/USD">XPD/USD (パラジウム)</option>
+              <option value="WTI">WTI (原油先物)</option>
+              <option value="BRENT">BRENT (北海原油)</option>
+              <option value="NGAS">NGAS (天然ガス)</option>
+              <option value="COPPER">COPPER (銅)</option>
+            </optgroup>
+            <optgroup label="CFD 株価指数">
+              <option value="JP225">JP225 (日経225)</option>
+              <option value="US30">US30 (NYダウ)</option>
+              <option value="US100">US100 (ナスダック100)</option>
+              <option value="US500">US500 (S&P500)</option>
+              <option value="DE40">DE40 (ドイツDAX)</option>
+              <option value="UK100">UK100 (イギリスFTSE100)</option>
+              <option value="HK50">HK50 (香港ハンセン)</option>
+              <option value="VIX">VIX (恐怖指数)</option>
+            </optgroup>
+          </select>
         </div>
         <div class="form-group">
           <label>売買区分</label>
@@ -449,21 +539,17 @@
           </div>
         </div>
         <div class="form-group">
-          <label>数量（Lot / 枚数）</label>
-          <input type="number" id="inputQty" placeholder="10" step="any" min="0">
+          <label>数量（通貨数・Lot・枚数）</label>
+          <input type="number" id="inputQty" placeholder="10000" step="any" min="0">
         </div>
         <div class="form-group">
           <label>平均約定価格</label>
-          <input type="number" id="inputAvgPrice" placeholder="8.474" step="any">
+          <input type="number" id="inputAvgPrice" placeholder="150.250" step="any">
         </div>
         <div class="form-group">
-          <label>現在価格（任意：損益自動計算用）</label>
-          <input type="number" id="inputCurrentPrice" placeholder="未入力なら損益0" step="any">
-        </div>
-        <div class="form-group">
-          <label>評価損益（直接入力・任意）</label>
-          <input type="number" id="inputManualPl" placeholder="-5000" step="any">
-          <span class="rate-tip">※現在価格が未入力の場合、ここで入力した損益を表示します。</span>
+          <label>現在価格（空欄ならYahoo Financeから自動取得）</label>
+          <input type="number" id="inputCurrentPrice" placeholder="自動取得" step="any">
+          <span class="rate-tip">※空欄にして保存すると、ヘッダーの「全更新」でYahoo Financeの最新レートが自動反映されます。</span>
         </div>
       </div>
       <div class="modal-footer">
@@ -475,25 +561,97 @@
   </div>
 
 <script>
-  const STORAGE_KEY = 'fx_position_checker_v2';
+  const STORAGE_KEY = 'fx_position_checker_v4';
   const MAX_POSITIONS = 20;
+
+  // Yahoo Finance シンボル対応表
+  const SYMBOL_MAP = {
+    // FX クロス円
+    'USD/JPY': 'USDJPY=X',
+    'EUR/JPY': 'EURJPY=X',
+    'GBP/JPY': 'GBPJPY=X',
+    'AUD/JPY': 'AUDJPY=X',
+    'NZD/JPY': 'NZDJPY=X',
+    'CAD/JPY': 'CADJPY=X',
+    'CHF/JPY': 'CHFJPY=X',
+    'MXN/JPY': 'MXNJPY=X',
+    'ZAR/JPY': 'ZARJPY=X',
+    'TRY/JPY': 'TRYJPY=X',
+    'SGD/JPY': 'SGDJPY=X',
+    'HKD/JPY': 'HKDJPY=X',
+    'CNH/JPY': 'CNHJPY=X',
+    'NOK/JPY': 'NOKJPY=X',
+    'SEK/JPY': 'SEKJPY=X',
+    'PLN/JPY': 'PLNJPY=X',
+    'HUF/JPY': 'HUFJPY=X',
+    'CZK/JPY': 'CZKJPY=X',
+    'THB/JPY': 'THBJPY=X',
+    // FX ドルストレート・その他
+    'EUR/USD': 'EURUSD=X',
+    'GBP/USD': 'GBPUSD=X',
+    'AUD/USD': 'AUDUSD=X',
+    'NZD/USD': 'NZDUSD=X',
+    'USD/CHF': 'USDCHF=X',
+    'USD/CAD': 'USDCAD=X',
+    'USD/MXN': 'USDMXN=X',
+    'USD/ZAR': 'USDZAR=X',
+    'USD/TRY': 'USDTRY=X',
+    'USD/SGD': 'USDSGD=X',
+    'EUR/GBP': 'EURGBP=X',
+    'EUR/AUD': 'EURAUD=X',
+    'EUR/CHF': 'EURCHF=X',
+    'GBP/AUD': 'GBPAUD=X',
+    'AUD/NZD': 'AUDNZD=X',
+    // CFD 貴金属・エネルギー・商品
+    'XAU/USD': 'GC=F',
+    'XAG/USD': 'SI=F',
+    'XPT/USD': 'PL=F',
+    'XPD/USD': 'PA=F',
+    'WTI': 'CL=F',
+    'BRENT': 'BZ=F',
+    'NGAS': 'NG=F',
+    'COPPER': 'HG=F',
+    // CFD 株価指数
+    'JP225': '^N225',
+    'US30': '^DJI',
+    'US100': '^NDX',
+    'US500': '^GSPC',
+    'DE40': '^GDAXI',
+    'UK100': '^FTSE',
+    'HK50': '^HSI',
+    'VIX': '^VIX'
+  };
 
   let positions = [];
   let editingId = null;
   let currentSide = 'buy';
+  let livePrices = {}; // { 'USD/JPY': 153.25, 'XAU/USD': 2650.5, ... }
 
   function getFlag(label) {
     const u = label.toUpperCase();
     if (u.includes('ZAR')) return '🇿🇦';
     if (u.includes('TRY')) return '🇹🇷';
     if (u.includes('MXN')) return '🇲🇽';
-    if (u.includes('USD')) return '🇺🇸';
+    if (u.includes('USD') && u.includes('JPY')) return '🇺🇸';
     if (u.includes('EUR')) return '🇪🇺';
     if (u.includes('GBP')) return '🇬🇧';
     if (u.includes('AUD')) return '🇦🇺';
-    if (u.includes('XAU') || u.includes('GOLD')) return '🥇';
-    if (u.includes('WTI') || u.includes('OIL')) return '🛢️';
-    return '🇯🇵';
+    if (u.includes('NZD')) return '🇳🇿';
+    if (u.includes('CAD')) return '🇨🇦';
+    if (u.includes('CHF')) return '🇨🇭';
+    if (u.includes('SGD')) return '🇸🇬';
+    if (u.includes('HKD') || u === 'HK50') return '🇭🇰';
+    if (u.includes('CNH')) return '🇨🇳';
+    if (u.includes('THB')) return '🇹🇭';
+    if (u.includes('XAU')) return '🥇';
+    if (u.includes('XAG')) return '🥈';
+    if (u.includes('XPT') || u.includes('XPD')) return '⚙️';
+    if (u === 'WTI' || u === 'BRENT' || u === 'NGAS') return '🛢️';
+    if (u === 'JP225') return '🇯🇵';
+    if (u === 'US30' || u === 'US100' || u === 'US500' || u === 'VIX') return '🇺🇸';
+    if (u === 'DE40') return '🇩🇪';
+    if (u === 'UK100') return '🇬🇧';
+    return '📈';
   }
 
   function loadData() {
@@ -509,19 +667,86 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(positions));
   }
 
-  function calcPl(p) {
+  // Yahoo Finance Chart API から単一シンボルの現在値を取得（CORSプロキシ経由）
+  async function fetchYahooPrice(label) {
+    const yahooSymbol = SYMBOL_MAP[label];
+    if (!yahooSymbol) return null;
+
+    const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=1m&range=1d`;
+    const proxyUrls = [
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+      `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
+    ];
+
+    for (const url of proxyUrls) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const json = await res.json();
+        const meta = json?.chart?.result?.[0]?.meta;
+        const price = meta?.regularMarketPrice ?? meta?.previousClose;
+        if (typeof price === 'number' && !isNaN(price)) {
+          return price;
+        }
+      } catch (e) {
+        // 次のプロキシを試行
+      }
+    }
+    return null;
+  }
+
+  // 登録中の全銘柄を並列取得
+  async function refreshAllPrices() {
+    const uniqueLabels = [...new Set(positions.map(p => p.label))];
+    const statusEl = document.getElementById('rateStatus');
+
+    if (uniqueLabels.length === 0) {
+      statusEl.textContent = 'ポジション未登録';
+      return;
+    }
+
+    statusEl.textContent = `Yahoo Finance取得中 (${uniqueLabels.length}銘柄)...`;
+
+    let successCount = 0;
+    await Promise.all(uniqueLabels.map(async (label) => {
+      const price = await fetchYahooPrice(label);
+      if (price !== null) {
+        livePrices[label] = price;
+        successCount++;
+      }
+    }));
+
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    statusEl.textContent = `更新 ${hh}:${mm} (${successCount}/${uniqueLabels.length}取得)`;
+    render();
+  }
+
+  function getCurrentPrice(p) {
     if (p.currentPrice !== null && p.currentPrice !== '' && !isNaN(Number(p.currentPrice))) {
+      return Number(p.currentPrice);
+    }
+    if (livePrices[p.label] !== undefined) {
+      return livePrices[p.label];
+    }
+    return null;
+  }
+
+  function calcPl(p) {
+    const cur = getCurrentPrice(p);
+    if (cur !== null) {
       const diff = p.side === 'buy'
-        ? Number(p.currentPrice) - Number(p.avgPrice)
-        : Number(p.avgPrice) - Number(p.currentPrice);
+        ? cur - Number(p.avgPrice)
+        : Number(p.avgPrice) - cur;
       return Math.round(diff * Number(p.qty));
     }
-    return Number(p.manualPl) || 0;
+    return 0;
   }
 
   function formatPrice(val) {
+    if (val === null || val === undefined || isNaN(Number(val))) return '-';
     const num = Number(val);
-    if (isNaN(num)) return val;
     return num.toLocaleString('ja-JP', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   }
 
@@ -534,6 +759,8 @@
   function render() {
     const listEl = document.getElementById('positionList');
     const query = document.getElementById('searchInput').value.trim().toLowerCase();
+    document.getElementById('countStatus').textContent = `${positions.length} / ${MAX_POSITIONS}`;
+
     const filtered = positions.filter(p => p.label.toLowerCase().includes(query));
 
     if (filtered.length === 0) {
@@ -552,6 +779,7 @@
           totalQty: 0,
           weightedSum: 0,
           totalPl: 0,
+          latestPrice: getCurrentPrice(p),
           ids: []
         });
       }
@@ -561,6 +789,7 @@
       g.totalQty += q;
       g.weightedSum += q * (Number(p.avgPrice) || 0);
       g.totalPl += calcPl(p);
+      if (g.latestPrice === null) g.latestPrice = getCurrentPrice(p);
       g.ids.push(p.id);
     });
 
@@ -586,7 +815,7 @@
           </div>
           <div class="col-price">${formatPrice(avg)}</div>
           <div class="col-pl">
-            <span class="num-top">0</span>
+            <span class="num-top">${formatPrice(g.latestPrice)}</span>
             <span class="pl-val ${plClass}">${plSign}${g.totalPl.toLocaleString('ja-JP')}</span>
           </div>
         </div>
@@ -611,11 +840,10 @@
     }
     editingId = null;
     document.getElementById('modalTitle').textContent = 'ポジション追加';
-    document.getElementById('inputLabel').value = '';
+    document.getElementById('inputLabel').value = 'USD/JPY';
     document.getElementById('inputQty').value = '';
     document.getElementById('inputAvgPrice').value = '';
     document.getElementById('inputCurrentPrice').value = '';
-    document.getElementById('inputManualPl').value = '';
     document.getElementById('deleteBtn').style.display = 'none';
     setSide('buy');
     modal.classList.add('open');
@@ -630,7 +858,6 @@
     document.getElementById('inputQty').value = p.qty;
     document.getElementById('inputAvgPrice').value = p.avgPrice;
     document.getElementById('inputCurrentPrice').value = p.currentPrice ?? '';
-    document.getElementById('inputManualPl').value = p.manualPl ?? '';
     document.getElementById('deleteBtn').style.display = 'block';
     setSide(p.side);
     modal.classList.add('open');
@@ -641,6 +868,7 @@
   }
 
   document.getElementById('openAddBtn').addEventListener('click', openAddModal);
+  document.getElementById('refreshRateBtn').addEventListener('click', refreshAllPrices);
   document.getElementById('closeModalBtn').addEventListener('click', closeModal);
   document.getElementById('cancelBtn').addEventListener('click', closeModal);
   document.getElementById('btnBuy').addEventListener('click', () => setSide('buy'));
@@ -648,14 +876,13 @@
   document.getElementById('searchInput').addEventListener('input', render);
 
   document.getElementById('saveBtn').addEventListener('click', () => {
-    const label = document.getElementById('inputLabel').value.trim();
+    const label = document.getElementById('inputLabel').value;
     const qty = document.getElementById('inputQty').value;
     const avgPrice = document.getElementById('inputAvgPrice').value;
     const currentPrice = document.getElementById('inputCurrentPrice').value;
-    const manualPl = document.getElementById('inputManualPl').value;
 
     if (!label || qty === '' || avgPrice === '') {
-      alert('ラベル・数量・平均約定価格を入力してください。');
+      alert('銘柄・数量・平均約定価格を入力してください。');
       return;
     }
 
@@ -665,8 +892,7 @@
       side: currentSide,
       qty: Number(qty),
       avgPrice: Number(avgPrice),
-      currentPrice: currentPrice === '' ? null : Number(currentPrice),
-      manualPl: manualPl === '' ? 0 : Number(manualPl)
+      currentPrice: currentPrice === '' ? null : Number(currentPrice)
     };
 
     if (editingId) {
@@ -679,6 +905,7 @@
     saveData();
     closeModal();
     render();
+    refreshAllPrices();
   });
 
   document.getElementById('deleteBtn').addEventListener('click', () => {
@@ -691,6 +918,9 @@
 
   loadData();
   render();
+  if (positions.length > 0) {
+    refreshAllPrices();
+  }
 </script>
 </body>
 </html>
