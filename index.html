@@ -625,7 +625,7 @@
   let positions = [];
   let editingId = null;
   let currentSide = 'buy';
-  let livePrices = {}; // { 'USD/JPY': 153.25, 'XAU/USD': 2650.5, ... }
+  let livePrices = {};
 
   function getFlag(label) {
     const u = label.toUpperCase();
@@ -667,20 +667,35 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(positions));
   }
 
-  // Yahoo Finance Chart API から単一シンボルの現在値を取得（CORSプロキシ経由）
+  // タイムアウト付きfetch
+  async function fetchWithTimeout(url, timeoutMs = 4500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      clearTimeout(timer);
+      return res;
+    } catch (e) {
+      clearTimeout(timer);
+      throw e;
+    }
+  }
+
+  // Yahoo Finance Chart API から単一シンボルの現在値を取得（複数CORSプロキシ + タイムアウト）
   async function fetchYahooPrice(label) {
     const yahooSymbol = SYMBOL_MAP[label];
     if (!yahooSymbol) return null;
 
     const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=1m&range=1d`;
     const proxyUrls = [
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-      `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
+      `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+      `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
     ];
 
     for (const url of proxyUrls) {
       try {
-        const res = await fetch(url);
+        const res = await fetchWithTimeout(url, 4500);
         if (!res.ok) continue;
         const json = await res.json();
         const meta = json?.chart?.result?.[0]?.meta;
@@ -689,7 +704,7 @@
           return price;
         }
       } catch (e) {
-        // 次のプロキシを試行
+        // タイムアウトやエラー時は次のプロキシへ
       }
     }
     return null;
