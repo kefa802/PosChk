@@ -189,7 +189,7 @@
   .col-label {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.2px;
@@ -201,6 +201,17 @@
   .flag-icon {
     font-size: 15px;
     line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .cur-badge {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background-color: rgba(251, 191, 36, 0.18);
+    color: #fbbf24;
+    border: 1px solid rgba(251, 191, 36, 0.4);
     flex-shrink: 0;
   }
 
@@ -389,6 +400,12 @@
     color: #fff;
   }
 
+  .side-btn.active-cur {
+    background-color: #059669;
+    border-color: #34d399;
+    color: #fff;
+  }
+
   .modal-footer {
     padding: 12px 16px;
     border-top: 1px solid #244738;
@@ -539,6 +556,14 @@
           </div>
         </div>
         <div class="form-group">
+          <label>損益の通貨建て</label>
+          <div class="side-selector">
+            <button type="button" class="side-btn active-cur" id="btnCurJpy">円建て (JPY)</button>
+            <button type="button" class="side-btn" id="btnCurUsd">ドル建て (USD)</button>
+          </div>
+          <span class="rate-tip">※ドル建ては「USD/JPY」レートを掛けて円換算の評価損益を表示します。</span>
+        </div>
+        <div class="form-group">
           <label>数量（通貨数・Lot・枚数）</label>
           <input type="number" id="inputQty" placeholder="10000" step="any" min="0">
         </div>
@@ -549,7 +574,6 @@
         <div class="form-group">
           <label>現在価格（空欄なら prices.json から自動反映）</label>
           <input type="number" id="inputCurrentPrice" placeholder="自動取得" step="any">
-          <span class="rate-tip">※空欄にして保存すると、GitHub Actionsが更新する最新レートを自動で反映します。</span>
         </div>
       </div>
       <div class="modal-footer">
@@ -567,7 +591,16 @@
   let positions = [];
   let editingId = null;
   let currentSide = 'buy';
+  let currentCurrency = 'JPY';
   let livePrices = {};
+
+  // 新規選択時に自動でドル建てを初期選択する銘柄判定
+  function isDefaultUsd(label) {
+    return (
+      label.endsWith('/USD') ||
+      ['WTI', 'BRENT', 'NGAS', 'COPPER', 'US30', 'US100', 'US500', 'VIX'].includes(label)
+    );
+  }
 
   function getFlag(label) {
     const u = label.toUpperCase();
@@ -609,7 +642,6 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(positions));
   }
 
-  // GitHub Actionsが生成した ./prices.json を読み込む
   async function refreshAllPrices() {
     const statusEl = document.getElementById('rateStatus');
     statusEl.textContent = 'レート読み込み中...';
@@ -619,11 +651,11 @@
       if (!res.ok) throw new Error('prices.json not found');
       const data = await res.json();
 
-      // 新形式({_updated_at, prices})と旧形式の両方に対応
       livePrices = data.prices || data;
       const updatedAt = data._updated_at || '取得済';
       const count = Object.keys(livePrices).length;
-      statusEl.textContent = `レート更新: ${updatedAt} (${count}銘柄)`;
+      const usdJpy = livePrices['USD/JPY'] ? ` | $/¥ ${Number(livePrices['USD/JPY']).toFixed(2)}` : '';
+      statusEl.textContent = `更新: ${updatedAt} (${count}銘柄)${usdJpy}`;
     } catch (e) {
       statusEl.textContent = 'prices.json 未生成（Actionsを実行してください）';
     }
@@ -642,13 +674,23 @@
 
   function calcPl(p) {
     const cur = getCurrentPrice(p);
-    if (cur !== null) {
-      const diff = p.side === 'buy'
-        ? cur - Number(p.avgPrice)
-        : Number(p.avgPrice) - cur;
-      return Math.round(diff * Number(p.qty));
+    if (cur === null) return 0;
+
+    const diff = p.side === 'buy'
+      ? cur - Number(p.avgPrice)
+      : Number(p.avgPrice) - cur;
+
+    let pl = diff * Number(p.qty);
+
+    // ドル建ての場合は USD/JPY で円換算
+    if (p.currency === 'USD') {
+      const usdJpy = Number(livePrices['USD/JPY']);
+      if (!isNaN(usdJpy) && usdJpy > 0) {
+        pl *= usdJpy;
+      }
     }
-    return 0;
+
+    return Math.round(pl);
   }
 
   function formatPrice(val) {
@@ -677,11 +719,13 @@
 
     const map = new Map();
     filtered.forEach(p => {
-      const key = `${p.label.toUpperCase()}__${p.side}`;
+      const curType = p.currency || 'JPY';
+      const key = `${p.label.toUpperCase()}__${p.side}__${curType}`;
       if (!map.has(key)) {
         map.set(key, {
           label: p.label,
           side: p.side,
+          currency: curType,
           count: 0,
           totalQty: 0,
           weightedSum: 0,
@@ -707,11 +751,13 @@
       const plSign = g.totalPl > 0 ? '+' : '';
       const sideClass = g.side === 'buy' ? 'side-buy' : 'side-sell';
       const sideText = g.side === 'buy' ? '買' : '売';
+      const curBadge = g.currency === 'USD' ? `<span class="cur-badge">USD</span>` : '';
       html += `
         <div class="pos-row" onclick="openEditModal('${g.ids[0]}')">
           <div class="col-label">
             <span class="flag-icon">${getFlag(g.label)}</span>
             <span>${escapeHtml(g.label)}</span>
+            ${curBadge}
           </div>
           <div class="col-qty">
             <span class="side-badge ${sideClass}">${sideText}</span>
@@ -740,6 +786,12 @@
     document.getElementById('btnSell').className = 'side-btn' + (side === 'sell' ? ' active-sell' : '');
   }
 
+  function setCurrency(cur) {
+    currentCurrency = cur;
+    document.getElementById('btnCurJpy').className = 'side-btn' + (cur === 'JPY' ? ' active-cur' : '');
+    document.getElementById('btnCurUsd').className = 'side-btn' + (cur === 'USD' ? ' active-cur' : '');
+  }
+
   function openAddModal() {
     if (positions.length >= MAX_POSITIONS) {
       alert(`ポジションは最大${MAX_POSITIONS}個までです。不要なものを削除してください。`);
@@ -753,6 +805,7 @@
     document.getElementById('inputCurrentPrice').value = '';
     document.getElementById('deleteBtn').style.display = 'none';
     setSide('buy');
+    setCurrency('JPY');
     modal.classList.add('open');
   }
 
@@ -767,6 +820,7 @@
     document.getElementById('inputCurrentPrice').value = p.currentPrice ?? '';
     document.getElementById('deleteBtn').style.display = 'block';
     setSide(p.side);
+    setCurrency(p.currency || (isDefaultUsd(p.label) ? 'USD' : 'JPY'));
     modal.classList.add('open');
   };
 
@@ -780,7 +834,16 @@
   document.getElementById('cancelBtn').addEventListener('click', closeModal);
   document.getElementById('btnBuy').addEventListener('click', () => setSide('buy'));
   document.getElementById('btnSell').addEventListener('click', () => setSide('sell'));
+  document.getElementById('btnCurJpy').addEventListener('click', () => setCurrency('JPY'));
+  document.getElementById('btnCurUsd').addEventListener('click', () => setCurrency('USD'));
   document.getElementById('searchInput').addEventListener('input', render);
+
+  // 銘柄変更時、新規追加なら自動で円建て/ドル建てを切り替え
+  document.getElementById('inputLabel').addEventListener('change', (e) => {
+    if (!editingId) {
+      setCurrency(isDefaultUsd(e.target.value) ? 'USD' : 'JPY');
+    }
+  });
 
   document.getElementById('saveBtn').addEventListener('click', () => {
     const label = document.getElementById('inputLabel').value;
@@ -797,6 +860,7 @@
       id: editingId || ('p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
       label,
       side: currentSide,
+      currency: currentCurrency,
       qty: Number(qty),
       avgPrice: Number(avgPrice),
       currentPrice: currentPrice === '' ? null : Number(currentPrice)
